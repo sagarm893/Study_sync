@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+
+{% block title %}Generate Schedule - StudySync{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>Generate Daily Schedule</h1>
+    <p style="margin-top: 1rem; color: #666;">Add your tasks and we'll create an optimized schedule using your preferences and fixed commitments.</p>
+</div>
+
+<div class="card">
+    <form method="POST" action="{{ url_for('generate_schedule_endpoint') }}">
+        <div class="form-group">
+            <label for="date">Date</label>
+            <input type="date" id="date" name="date" value="{{ request.args.get('date', '') }}" required>
+        </div>
+        
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1.5rem;">
+            <div class="form-group">
+                <label for="preferred_start_time">Day Start Time</label>
+                <input type="time" id="preferred_start_time" name="preferred_start_time" 
+                       value="{{ preferences.preferred_start_time if preferences else '05:00' }}" required>
+                <small style="color: #666;">When your day starts (when sleep ends)</small>
+            </div>
+            
+            <div class="form-group">
+                <label for="preferred_end_time">Day End Time</label>
+                <input type="time" id="preferred_end_time" name="preferred_end_time" 
+                       value="{{ preferences.preferred_end_time if preferences else '23:00' }}" required>
+                <small style="color: #666;">When your day ends (when sleep starts)</small>
+            </div>
+        </div>
+        
+        <h2 style="margin-top: 2rem; margin-bottom: 1rem;">Tasks</h2>
+        {% if schedule_tasks %}
+        <div class="alert alert-success" style="margin-bottom: 1.5rem;">
+            <strong>📋 Pre-filled Tasks:</strong> You have {{ schedule_tasks|length }} task(s) from predictions ready to schedule!
+        </div>
+        {% endif %}
+        <div id="tasks-container">
+            {% if schedule_tasks %}
+                {% for task in schedule_tasks %}
+                <div class="task-entry" style="border: 1px solid #ddd; padding: 1.5rem; margin-bottom: 1rem; border-radius: 4px; background: #f8f9fa;">
+                    <div style="display: grid; grid-template-columns: 2fr 1.5fr 1fr 1fr 1fr; gap: 1rem;">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>Task Title</label>
+                            <input type="text" name="task_{{ loop.index0 }}_title" value="{{ task.title }}" required>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>Task Type</label>
+                            <select name="task_{{ loop.index0 }}_type" required>
+                                <option value="Programming" {% if task.task_type == 'Programming' %}selected{% endif %}>Programming</option>
+                                <option value="Research" {% if task.task_type == 'Research' %}selected{% endif %}>Research</option>
+                                <option value="Presentation" {% if task.task_type == 'Presentation' %}selected{% endif %}>Presentation</option>
+                                <option value="Lab Work" {% if task.task_type == 'Lab Work' %}selected{% endif %}>Lab Work</option>
+                                <option value="Exam Preparation" {% if task.task_type == 'Exam Preparation' %}selected{% endif %}>Exam Preparation</option>
+                                <option value="Project" {% if task.task_type == 'Project' %}selected{% endif %}>Project</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>Subject</label>
+                            <input type="text" name="task_{{ loop.index0 }}_subject" value="{{ task.subject }}" required>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>Complexity</label>
+                            <select name="task_{{ loop.index0 }}_complexity" required>
+                                <option value="Beginner" {% if task.complexity == 'Beginner' %}selected{% endif %}>Beginner</option>
+                                <option value="Intermediate" {% if task.complexity == 'Intermediate' %}selected{% endif %}>Intermediate</option>
+                                <option value="Advanced" {% if task.complexity == 'Advanced' %}selected{% endif %}>Advanced</option>
+                                <option value="Expert" {% if task.complexity == 'Expert' %}selected{% endif %}>Expert</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>Estimated Hours</label>
+                            <input type="number" name="task_{{ loop.index0 }}_hours" step="0.5" min="0.5" value="{{ task.estimated_hours }}" required>
+                        </div>
+                    </div>
+                    <div style="margin-top: 1rem;">
+                        <div class="form-group" style="margin-bottom: 0;">
+                            <label>Due Date</label>
+                            <select name="task_{{ loop.index0 }}_due_date" required>
+                                <option value="Today/Tomorrow" {% if task.due_date == 'Today/Tomorrow' %}selected{% endif %}>Today/Tomorrow</option>
+                                <option value="2-3 days" {% if task.due_date == '2-3 days' %}selected{% endif %}>2-3 days</option>
+                                <option value="4-7 days" {% if task.due_date == '4-7 days' %}selected{% endif %}>4-7 days</option>
+                                <option value="1-2 weeks" {% if task.due_date == '1-2 weeks' %}selected{% endif %}>1-2 weeks</option>
+                                <option value="2+ weeks" {% if task.due_date == '2+ weeks' %}selected{% endif %}>2+ weeks</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+                <input type="hidden" name="task_count" value="{{ schedule_tasks|length }}">
+            {% else %}
+            <div class="task-entry" style="border: 1px solid #ddd; padding: 1.5rem; margin-bottom: 1rem; border-radius: 4px;">
+                <div style="display: grid; grid-template-columns: 2fr 1.5fr 1fr 1fr 1fr; gap: 1rem;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label>Task Title</label>
+                        <input type="text" name="task_0_title" placeholder="e.g., NLP Assignment" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label>Task Type</label>
+                        <select name="task_0_type" required>
+                            <option value="Programming">Programming</option>
+                            <option value="Research">Research</option>
+                            <option value="Presentation">Presentation</option>
+                            <option value="Lab Work">Lab Work</option>
+                            <option value="Exam Preparation">Exam Preparation</option>
+                            <option value="Project">Project</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label>Subject</label>
+                        <input type="text" name="task_0_subject" placeholder="e.g., ML" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label>Complexity</label>
+                        <select name="task_0_complexity" required>
+                            <option value="Beginner">Beginner</option>
+                            <option value="Intermediate">Intermediate</option>
+                            <option value="Advanced">Advanced</option>
+                            <option value="Expert">Expert</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label>Estimated Hours</label>
+                        <input type="number" name="task_0_hours" step="0.5" min="0.5" placeholder="4.0" required>
+                    </div>
+                </div>
+                <div style="margin-top: 1rem;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label>Due Date</label>
+                        <select name="task_0_due_date" required>
+                            <option value="Today/Tomorrow">Today/Tomorrow</option>
+                            <option value="2-3 days">2-3 days</option>
+                            <option value="4-7 days" selected>4-7 days</option>
+                            <option value="1-2 weeks">1-2 weeks</option>
+                            <option value="2+ weeks">2+ weeks</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <input type="hidden" name="task_count" id="task_count" value="1">
+            {% endif %}
+        </div>
+        
+        {% if not schedule_tasks %}
+        <p style="margin-top: 1rem; color: #666; font-size: 0.9rem;">
+            <strong>Tip:</strong> Use <a href="{{ url_for('predict_tasks') }}">Predict Tasks</a> to get ML predictions first, then add them here!
+        </p>
+        {% endif %}
+        
+        <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
+            <button type="submit" class="btn btn-success">Generate Schedule</button>
+        </div>
+        <p style="margin-top: 1rem; color: #666; font-size: 0.9rem;">
+            <strong>Tip:</strong> You can add up to 10 tasks. Leave unused task fields empty.
+        </p>
+    </form>
+</div>
+
+<div class="card" style="margin-top: 2rem;">
+    <h2>Add More Tasks</h2>
+    <p style="margin: 1rem 0; color: #666;">Need to add more tasks? Fill in the additional task slots below:</p>
+    
+    <form method="POST" action="{{ url_for('generate_schedule_endpoint') }}">
+        <input type="hidden" name="date" value="{{ request.args.get('date', '') }}">
+        
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+            <div class="form-group">
+                <label for="preferred_start_time_2">Day Start Time</label>
+                <input type="time" id="preferred_start_time_2" name="preferred_start_time" 
+                       value="{{ preferences.preferred_start_time if preferences else '05:00' }}" required>
+                <small style="color: #666;">When your day starts (when sleep ends)</small>
+            </div>
+            
+            <div class="form-group">
+                <label for="preferred_end_time_2">Day End Time</label>
+                <input type="time" id="preferred_end_time_2" name="preferred_end_time" 
+                       value="{{ preferences.preferred_end_time if preferences else '23:00' }}" required>
+                <small style="color: #666;">When your day ends (when sleep starts)</small>
+            </div>
+        </div>
+        {% for i in range(1, 10) %}
+        <div class="task-entry" style="border: 1px solid #ddd; padding: 1.5rem; margin-bottom: 1rem; border-radius: 4px;">
+            <h3 style="margin-bottom: 1rem; color: #666;">Task {{ i + 1 }} (Optional)</h3>
+            <div style="display: grid; grid-template-columns: 2fr 1.5fr 1fr 1fr 1fr; gap: 1rem;">
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label>Task Title</label>
+                    <input type="text" name="task_{{ i }}_title" placeholder="Leave empty to skip">
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label>Task Type</label>
+                    <select name="task_{{ i }}_type">
+                        <option value="">Select...</option>
+                        <option value="Programming">Programming</option>
+                        <option value="Research">Research</option>
+                        <option value="Presentation">Presentation</option>
+                        <option value="Lab Work">Lab Work</option>
+                        <option value="Exam Preparation">Exam Preparation</option>
+                        <option value="Project">Project</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label>Subject</label>
+                    <input type="text" name="task_{{ i }}_subject" placeholder="e.g., ML">
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label>Complexity</label>
+                    <select name="task_{{ i }}_complexity">
+                        <option value="">Select...</option>
+                        <option value="Beginner">Beginner</option>
+                        <option value="Intermediate">Intermediate</option>
+                        <option value="Advanced">Advanced</option>
+                        <option value="Expert">Expert</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label>Estimated Hours</label>
+                    <input type="number" name="task_{{ i }}_hours" step="0.5" min="0.5" placeholder="4.0">
+                </div>
+            </div>
+            <div style="margin-top: 1rem;">
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label>Due Date</label>
+                    <select name="task_{{ i }}_due_date">
+                        <option value="4-7 days" selected>4-7 days</option>
+                        <option value="Today/Tomorrow">Today/Tomorrow</option>
+                        <option value="2-3 days">2-3 days</option>
+                        <option value="1-2 weeks">1-2 weeks</option>
+                        <option value="2+ weeks">2+ weeks</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+        
+        <input type="hidden" name="task_count" value="10">
+        <button type="submit" class="btn btn-success">Generate Schedule with All Tasks</button>
+    </form>
+</div>
+{% endblock %}
+

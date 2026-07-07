@@ -1,0 +1,274 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - StudySync{% endblock %}
+
+{% block extra_css %}
+<style>
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 1rem;
+        margin-top: 1rem;
+    }
+    
+    @media (max-width: 1200px) {
+        .stats-grid {
+            grid-template-columns: repeat(3, 1fr);
+        }
+    }
+    
+    @media (max-width: 768px) {
+        .stats-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+    }
+    
+    @media (max-width: 480px) {
+        .stats-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+    
+    .stat-card {
+        background: white;
+        border-radius: 8px;
+        padding: 1.5rem;
+        border: 1px solid #e0e0e0;
+        text-align: center;
+    }
+    
+    .stat-value {
+        font-size: 2rem;
+        font-weight: 700;
+        color: #2c3e50;
+        margin: 0.5rem 0;
+    }
+    
+    .stat-label {
+        color: #666;
+        font-size: 0.9rem;
+    }
+    
+    .chart-container {
+        background: white;
+        border-radius: 8px;
+        padding: 1.5rem;
+        border: 1px solid #e0e0e0;
+        margin-top: 1.5rem;
+    }
+    
+    .chart-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+        gap: 1.5rem;
+        margin-top: 1.5rem;
+    }
+    
+    .chart-title {
+        font-size: 1.2rem;
+        font-weight: 600;
+        color: #2c3e50;
+        margin-bottom: 1rem;
+    }
+    
+    .chart-wrapper {
+        position: relative;
+        height: 300px;
+    }
+    
+    @media (max-width: 768px) {
+        .chart-grid {
+            grid-template-columns: 1fr;
+        }
+        
+        .chart-wrapper {
+            height: 250px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>Welcome, {{ user.username }}!</h1>
+    <p style="margin-top: 0.5rem; color: #666;">Your task insights and progress overview.</p>
+</div>
+
+{% if stats.total_tasks > 0 %}
+<div class="card">
+    <h2>Overview</h2>
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-label">Total Tasks</div>
+            <div class="stat-value" style="color: #3498db;">{{ stats.total_tasks }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Completed</div>
+            <div class="stat-value" style="color: #27ae60;">{{ stats.completed_tasks }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">In Progress</div>
+            <div class="stat-value" style="color: #f39c12;">{{ stats.in_progress_tasks }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Not Started</div>
+            <div class="stat-value" style="color: #e74c3c;">{{ stats.not_started_tasks }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Total Hours</div>
+            <div class="stat-value" style="color: #9b59b6;">{{ stats.total_estimated_hours }}h</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Progress</div>
+            <div class="stat-value" style="color: #16a085;">{{ stats.overall_progress }}%</div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <h2>Task Insights</h2>
+    <div class="chart-grid">
+        <div class="chart-container">
+            <div class="chart-title">Task Status</div>
+            <div class="chart-wrapper">
+                <canvas id="statusChart"></canvas>
+            </div>
+        </div>
+        
+        <div class="chart-container">
+            <div class="chart-title">Time Distribution</div>
+            <div class="chart-wrapper">
+                <canvas id="timeChart"></canvas>
+            </div>
+        </div>
+        
+        <div class="chart-container">
+            <div class="chart-title">Tasks by Subject</div>
+            <div class="chart-wrapper">
+                <canvas id="subjectChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="card">
+    <div style="text-align: center; padding: 2rem;">
+        <h2 style="color: #666; margin-bottom: 1rem;">No tasks yet</h2>
+        <p style="color: #999; margin-bottom: 1.5rem;">Start by adding tasks to see insights and analytics.</p>
+        <a href="{{ url_for('my_schedule') }}" class="btn btn-success" style="font-size: 1rem; padding: 1rem 2rem;">
+            Add Your First Task
+        </a>
+    </div>
+</div>
+{% endif %}
+
+<div class="card">
+    <h2>Quick Actions</h2>
+    <div style="display: flex; gap: 1rem; margin-top: 1.5rem; flex-wrap: wrap;">
+        <a href="{{ url_for('my_schedule') }}" class="btn btn-success" style="font-size: 1rem; padding: 1rem 2rem;">
+            My Schedule
+        </a>
+        <a href="{{ url_for('settings') }}" class="btn">
+            Settings & Preferences
+        </a>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{% if stats.total_tasks > 0 %}
+<script type="application/json" id="stats-data">{{ stats_json|safe }}</script>
+<script>
+const statsData = JSON.parse(document.getElementById('stats-data').textContent);
+
+// Task Status Chart
+const statusCtx = document.getElementById('statusChart').getContext('2d');
+new Chart(statusCtx, {
+    type: 'doughnut',
+    data: {
+        labels: ['Completed', 'In Progress', 'Not Started'],
+        datasets: [{
+            data: [statsData.completed_tasks, statsData.in_progress_tasks, statsData.not_started_tasks],
+            backgroundColor: ['#27ae60', '#f39c12', '#e74c3c'],
+            borderWidth: 2,
+            borderColor: '#fff'
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'bottom'
+            }
+        }
+    }
+});
+
+// Time Distribution Chart
+const timeCtx = document.getElementById('timeChart').getContext('2d');
+new Chart(timeCtx, {
+    type: 'doughnut',
+    data: {
+        labels: ['Completed', 'Remaining'],
+        datasets: [{
+            data: [statsData.total_completed_hours, statsData.total_remaining_hours],
+            backgroundColor: ['#27ae60', '#95a5a6'],
+            borderWidth: 2,
+            borderColor: '#fff'
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'bottom'
+            }
+        }
+    }
+});
+
+// Tasks by Subject Chart
+const subjectCtx = document.getElementById('subjectChart').getContext('2d');
+const subjectLabels = Object.keys(statsData.tasks_by_subject);
+const subjectCounts = Object.values(statsData.tasks_by_subject);
+const subjectData = {
+    labels: subjectLabels,
+    datasets: [{
+        label: 'Number of Tasks',
+        data: subjectCounts,
+        backgroundColor: [
+            '#3498db', '#27ae60', '#f39c12', '#e74c3c', 
+            '#9b59b6', '#16a085', '#e67e22', '#34495e', '#1abc9c'
+        ],
+        borderWidth: 1,
+        borderColor: '#fff'
+    }]
+};
+new Chart(subjectCtx, {
+    type: 'bar',
+    data: subjectData,
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                display: false
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    stepSize: 1
+                }
+            }
+        }
+    }
+});
+</script>
+{% endif %}
+{% endblock %}
+    

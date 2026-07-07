@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+
+{% block title %}Predict Task Time - StudySync{% endblock %}
+
+{% block extra_css %}
+<style>
+    .badge-success {
+        background: #27ae60;
+    }
+    
+    .badge-warning {
+        background: #f39c12;
+    }
+    
+    .badge-danger {
+        background: #e74c3c;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>ML Time Prediction</h1>
+    <p style="margin-top: 1rem; color: #666;">
+        Add your tasks (Presentation, Exam Preparation, Programming, etc.) and get AI-powered time predictions.
+    </p>
+</div>
+
+<div class="card">
+    <h2>Add Task for Prediction</h2>
+    <form method="POST" action="{{ url_for('predict_tasks') }}">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+            <div class="form-group">
+                <label for="task_type">Task Type *</label>
+                <select id="task_type" name="task_type" required>
+                    <option value="">Select Task Type</option>
+                    <option value="Programming">Programming</option>
+                    <option value="Research">Research</option>
+                    <option value="Presentation">Presentation</option>
+                    <option value="Lab Work">Lab Work</option>
+                    <option value="Exam Preparation">Exam Preparation</option>
+                    <option value="Project">Project</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="subject">Subject *</label>
+                <select id="subject" name="subject" required>
+                    <option value="">Select Subject</option>
+                    <option value="Computer Science">Computer Science</option>
+                    <option value="Machine Learning">Machine Learning</option>
+                    <option value="Data Science">Data Science</option>
+                    <option value="Software Engineering">Software Engineering</option>
+                    <option value="Web Development">Web Development</option>
+                    <option value="Database Systems">Database Systems</option>
+                    <option value="Mathematics">Mathematics</option>
+                    <option value="Physics">Physics</option>
+                    <option value="Electronics">Electronics</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="complexity">Complexity *</label>
+                <select id="complexity" name="complexity" required>
+                    <option value="">Select Complexity</option>
+                    <option value="Beginner">Beginner</option>
+                    <option value="Intermediate">Intermediate</option>
+                    <option value="Advanced">Advanced</option>
+                    <option value="Expert">Expert</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="size_metric">Size/Scope *</label>
+                <select id="size_metric" name="size_metric" required>
+                    <option value="">Select Size</option>
+                    <optgroup label="Programming/Lab Work/Exam">
+                        <option value="1-2 questions">1-2 questions</option>
+                        <option value="3-4 questions">3-4 questions</option>
+                        <option value="5-6 questions">5-6 questions</option>
+                        <option value="7-10 questions">7-10 questions</option>
+                        <option value="10+ questions">10+ questions</option>
+                    </optgroup>
+                    <optgroup label="Research">
+                        <option value="Short (2-4 pages)">Short (2-4 pages)</option>
+                        <option value="Medium (5-8 pages)">Medium (5-8 pages)</option>
+                        <option value="Long (9-12 pages)">Long (9-12 pages)</option>
+                        <option value="Thesis (13+ pages)">Thesis (13+ pages)</option>
+                    </optgroup>
+                    <optgroup label="Presentation">
+                        <option value="Short (5-10 slides)">Short (5-10 slides)</option>
+                        <option value="Medium (11-20 slides)">Medium (11-20 slides)</option>
+                        <option value="Long (21-30 slides)">Long (21-30 slides)</option>
+                        <option value="Extensive (30+ slides)">Extensive (30+ slides)</option>
+                    </optgroup>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="team_size">Team Size *</label>
+                <select id="team_size" name="team_size" required>
+                    <option value="">Select Team Size</option>
+                    <option value="Individual">Individual</option>
+                    <option value="Pair (2 people)">Pair (2 people)</option>
+                    <option value="Small Team (3-4)">Small Team (3-4)</option>
+                    <option value="Large Team (5+)">Large Team (5+)</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="due_date">Due In *</label>
+                <select id="due_date" name="due_date" required>
+                    <option value="">Select Due Date</option>
+                    <option value="Today/Tomorrow">Today/Tomorrow</option>
+                    <option value="2-3 days">2-3 days</option>
+                    <option value="4-7 days">4-7 days</option>
+                    <option value="1-2 weeks">1-2 weeks</option>
+                    <option value="2+ weeks">2+ weeks</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="task_title">Task Title (Optional)</label>
+            <input type="text" id="task_title" name="task_title" placeholder="e.g., Final Exam Preparation, ML Presentation">
+            <small style="color: #666;">Give your task a name for easy identification</small>
+        </div>
+
+        <button type="submit" class="btn btn-success">Get Time Prediction</button>
+    </form>
+</div>
+
+{% if predictions %}
+<div class="card">
+    <h2>📊 Prediction Results</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Task</th>
+                <th>Type</th>
+                <th>Subject</th>
+                <th>Predicted Time</th>
+                <th>Confidence</th>
+                <th>Due Date</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for pred in predictions %}
+            <tr>
+                <td><strong>{{ pred.title or pred.task_type }}</strong></td>
+                <td>{{ pred.task_type }}</td>
+                <td>{{ pred.subject }}</td>
+                <td><strong style="color: #3498db; font-size: 1.1rem;">{{ pred.estimated_hours }} hours</strong></td>
+                <td>
+                    {% if pred.confidence == 'high' %}
+                        {% set badge_class = 'badge-success' %}
+                    {% elif pred.confidence == 'medium' %}
+                        {% set badge_class = 'badge-warning' %}
+                    {% else %}
+                        {% set badge_class = 'badge-danger' %}
+                    {% endif %}
+                    <span class="{{ badge_class }}" style="padding: 0.25rem 0.5rem; border-radius: 4px; color: white; font-size: 0.9rem;">
+                        {{ pred.confidence|title }}
+                    </span>
+                </td>
+                <td>{{ pred.due_date }}</td>
+                <td>
+                    <form method="POST" action="{{ url_for('add_to_schedule') }}" style="display: inline;">
+                        <input type="hidden" name="task_title" value="{{ pred.title or pred.task_type }}">
+                        <input type="hidden" name="task_type" value="{{ pred.task_type }}">
+                        <input type="hidden" name="subject" value="{{ pred.subject }}">
+                        <input type="hidden" name="complexity" value="{{ pred.complexity }}">
+                        <input type="hidden" name="estimated_hours" value="{{ pred.estimated_hours }}">
+                        <input type="hidden" name="due_date" value="{{ pred.due_date }}">
+                        <button type="submit" class="btn" style="padding: 0.5rem 1rem; font-size: 0.9rem;">Add to Schedule</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    
+    <div style="margin-top: 1.5rem; display: flex; gap: 1rem;">
+        <a href="{{ url_for('generate_schedule_endpoint') }}" class="btn btn-success">Generate Schedule with These Tasks</a>
+        <form method="POST" action="{{ url_for('clear_predictions') }}" style="display: inline;">
+            <button type="submit" class="btn btn-secondary">Clear All Predictions</button>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+{% if prediction_result %}
+<div class="card">
+    <h2>Latest Prediction</h2>
+    {% if prediction_result.success %}
+    <div class="alert alert-success">
+        <h3>Predicted Time: {{ prediction_result.prediction.estimated_hours }} hours</h3>
+        <p><strong>Confidence:</strong> {{ prediction_result.prediction.confidence|title }}</p>
+        
+        <div style="margin-top: 1rem;">
+            <h4>Time Breakdown:</h4>
+            <table>
+                {% for category, hours in prediction_result.prediction.breakdown.items() %}
+                <tr>
+                    <td><strong>{{ category.replace('_', ' ')|title }}:</strong></td>
+                    <td>{{ hours }} hours</td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
+    </div>
+    {% else %}
+    <div class="alert alert-error">
+        <strong>Error:</strong> {{ prediction_result.error }}
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}
+

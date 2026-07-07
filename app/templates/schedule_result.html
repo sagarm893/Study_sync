@@ -1,0 +1,328 @@
+{% extends "base.html" %}
+
+{% block title %}Schedule Result - StudySync{% endblock %}
+
+{% block extra_css %}
+<style>
+    .badge-fixed {
+        background: #95a5a6;
+    }
+    
+    .badge-task {
+        background: #3498db;
+    }
+    
+    .badge-break {
+        background: #f39c12;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>Generated Schedule</h1>
+    <p style="margin-top: 1rem; color: #666;">
+        Date: <strong>{{ date }}</strong> | 
+        Study Hours: <strong>{{ result.total_study_hours }}</strong> / {{ result.max_study_hours }} |
+        Tasks Scheduled: <strong>{{ result.tasks_scheduled }}</strong> / {{ result.tasks_total }}
+    </p>
+</div>
+
+{% if result.success %}
+<div class="card">
+    <h2>Schedule</h2>
+    <div style="margin-top: 1.5rem;">
+        {% for item in result.schedule %}
+        <div class="schedule-item {{ item.type }}">
+            <div style="display: flex; justify-content: space-between; align-items: start;">
+                <div>
+                    <strong style="font-size: 1.1rem;">{{ item.start }} - {{ item.end }}</strong>
+                    <h3 style="margin: 0.5rem 0;">{{ item.title }}</h3>
+                    {% if item.type == 'task' %}
+                    <div style="margin-top: 0.5rem; color: #666; font-size: 0.9rem;">
+                        <span><strong>Duration:</strong> {{ item.duration }}h</span> |
+                        <span><strong>Subject:</strong> {{ item.subject }}</span> |
+                        <span><strong>Energy:</strong> {{ item.energy_level|title }}</span> |
+                        <span><strong>Priority:</strong> {{ item.priority }}</span>
+                    </div>
+                    {% if item.task_id %}
+                    <div style="margin-top: 1rem; padding: 1rem; background: #f8f9fa; border-radius: 4px; border: 1px solid #ddd;">
+                        <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 0.5rem;">
+                            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-size: 0.9rem;">
+                                <input type="checkbox" class="task-checkbox" 
+                                       data-task-id="{{ item.task_id }}" 
+                                       data-date="{{ date }}"
+                                       data-duration="{{ item.duration }}"
+                                       style="width: 18px; height: 18px; cursor: pointer;">
+                                <strong>Mark as completed for this day</strong>
+                            </label>
+                        </div>
+                        <strong style="font-size: 0.9rem; color: #333; display: block; margin-bottom: 0.5rem;">Track Progress:</strong>
+                        <form class="progress-form" style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;" 
+                              data-task-id="{{ item.task_id }}" data-date="{{ date }}" data-duration="{{ item.duration }}">
+                            <input type="number" step="0.5" min="0" max="{{ item.duration }}" 
+                                   placeholder="Hours completed" 
+                                   style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; width: 120px;">
+                            <input type="text" name="notes" placeholder="Notes (optional)" 
+                                   style="padding: 0.5rem; border: 1px solid #ddd; border-radius: 4px; flex: 1; min-width: 150px;">
+                            <button type="submit" class="btn" style="padding: 0.5rem 1rem; font-size: 0.9rem;">Record Progress</button>
+                        </form>
+                        <div class="progress-message" style="margin-top: 0.5rem; font-size: 0.85rem; color: #27ae60; display: none;"></div>
+                    </div>
+                    {% endif %}
+                    {% endif %}
+                </div>
+                {% if item.type == 'fixed' %}
+                    {% set badge_class = 'badge-fixed' %}
+                {% elif item.type == 'task' %}
+                    {% set badge_class = 'badge-task' %}
+                {% else %}
+                    {% set badge_class = 'badge-break' %}
+                {% endif %}
+                <div class="{{ badge_class }}" style="padding: 0.5rem 1rem; color: white; border-radius: 4px; font-size: 0.9rem;">
+                    {{ item.type|title }}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="card">
+    <h2>Formatted Schedule</h2>
+    <pre style="background: #f8f9fa; padding: 1.5rem; border-radius: 4px; overflow-x: auto; white-space: pre-wrap; font-family: monospace;">{{ result.formatted_schedule }}</pre>
+</div>
+
+<div style="text-align: center; margin-top: 2rem;">
+    <a href="{{ url_for('generate_schedule_endpoint') }}" class="btn">Generate Another Schedule</a>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Back to Dashboard</a>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Load existing progress state for all checkboxes
+    async function loadProgressForCheckboxes() {
+        const checkboxes = document.querySelectorAll('.task-checkbox');
+        for (const checkbox of checkboxes) {
+            const taskId = checkbox.dataset.taskId;
+            const date = checkbox.dataset.date;
+            
+            try {
+                const response = await fetch(`/get_task_progress?task_id=${taskId}&date=${date}`);
+                const data = await response.json();
+                
+                if (data.success && data.progress) {
+                    if (data.progress.checked) {
+                        checkbox.checked = true;
+                    }
+                    // Update hours input if progress exists
+                    const container = checkbox.closest('div[style*="background: #f8f9fa"]');
+                    if (container) {
+                        const form = container.querySelector('.progress-form');
+                        if (form && data.progress.hours_completed > 0) {
+                            const hoursInput = form.querySelector('input[type="number"]');
+                            if (hoursInput) {
+                                hoursInput.value = data.progress.hours_completed;
+                            }
+                        }
+                    }
+                }
+            } catch (error) {
+                console.error('Error loading progress:', error);
+            }
+        }
+    }
+    
+    loadProgressForCheckboxes();
+    
+    // Handle progress form submission
+    const progressForms = document.querySelectorAll('.progress-form');
+    
+    progressForms.forEach(form => {
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const taskId = this.dataset.taskId;
+            const date = this.dataset.date;
+            const hoursInput = this.querySelector('input[type="number"]');
+            const notesInput = this.querySelector('input[name="notes"]');
+            const messageDiv = this.parentElement.querySelector('.progress-message');
+            const submitBtn = this.querySelector('button[type="submit"]');
+            const checkbox = this.parentElement.querySelector('.task-checkbox');
+            
+            const hoursCompleted = parseFloat(hoursInput.value) || 0;
+            const notes = notesInput.value.trim();
+            
+            if (hoursCompleted < 0) {
+                messageDiv.textContent = 'Hours must be non-negative';
+                messageDiv.style.color = '#e74c3c';
+                messageDiv.style.display = 'block';
+                return;
+            }
+            
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Recording...';
+            
+            try {
+                const response = await fetch('/record_progress', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        task_id: taskId,
+                        date: date,
+                        hours_completed: hoursCompleted,
+                        notes: notes
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    messageDiv.textContent = `✓ ${data.message}. Remaining: ${data.remaining_hours.toFixed(1)}h`;
+                    messageDiv.style.color = '#27ae60';
+                    messageDiv.style.display = 'block';
+                    
+                    // Update checkbox based on hours completed
+                    if (checkbox) {
+                        checkbox.checked = data.checked && hoursCompleted > 0;
+                    }
+                    
+                    // Clear form only if hours were entered
+                    if (hoursCompleted > 0) {
+                        hoursInput.value = '';
+                        notesInput.value = '';
+                    }
+                    
+                    // Reload page after 2 seconds to show updated progress
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 2000);
+                } else {
+                    messageDiv.textContent = 'Error: ' + (data.error || 'Failed to record progress');
+                    messageDiv.style.color = '#e74c3c';
+                    messageDiv.style.display = 'block';
+                }
+            } catch (error) {
+                messageDiv.textContent = 'Error: ' + error.message;
+                messageDiv.style.color = '#e74c3c';
+                messageDiv.style.display = 'block';
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Record Progress';
+            }
+        });
+    });
+    
+    // Handle task checkbox clicks
+    document.querySelectorAll('.task-checkbox').forEach(checkbox => {
+        checkbox.addEventListener('change', async function() {
+            const taskId = this.dataset.taskId;
+            const date = this.dataset.date;
+            const duration = parseFloat(this.dataset.duration) || 0;
+            const messageDiv = this.closest('div[style*="background: #f8f9fa"]').querySelector('.progress-message');
+            const form = this.closest('div[style*="background: #f8f9fa"]').querySelector('.progress-form');
+            const hoursInput = form ? form.querySelector('input[type="number"]') : null;
+            
+            try {
+                if (this.checked) {
+                    // Mark as completed - set hours to full duration
+                    const response = await fetch('/mark_task_checked', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            task_id: taskId,
+                            date: date,
+                            checked: true,
+                            hours_completed: duration
+                        })
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        if (messageDiv) {
+                            messageDiv.textContent = `✓ Task marked as completed for this day. Remaining: ${data.remaining_hours.toFixed(1)}h`;
+                            messageDiv.style.color = '#27ae60';
+                            messageDiv.style.display = 'block';
+                        }
+                        // Update hours input to show full duration
+                        if (hoursInput) {
+                            hoursInput.value = duration;
+                        }
+                        // Reload after 2 seconds
+                        setTimeout(() => {
+                            window.location.reload();
+                        }, 2000);
+                    } else {
+                        this.checked = false;
+                        if (messageDiv) {
+                            messageDiv.textContent = 'Error: ' + (data.error || 'Failed to mark task as checked');
+                            messageDiv.style.color = '#e74c3c';
+                            messageDiv.style.display = 'block';
+                        }
+                    }
+                } else {
+                    // Uncheck - set hours to 0
+                    const response = await fetch('/mark_task_checked', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            task_id: taskId,
+                            date: date,
+                            checked: false
+                        })
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        if (messageDiv) {
+                            messageDiv.textContent = 'Task unchecked. Remaining: ' + data.remaining_hours.toFixed(1) + 'h';
+                            messageDiv.style.color = '#666';
+                            messageDiv.style.display = 'block';
+                        }
+                        // Clear hours input
+                        if (hoursInput) {
+                            hoursInput.value = '';
+                        }
+                        // Reload after 2 seconds
+                        setTimeout(() => {
+                            window.location.reload();
+                        }, 2000);
+                    } else {
+                        this.checked = true;
+                        if (messageDiv) {
+                            messageDiv.textContent = 'Error: ' + (data.error || 'Failed to uncheck task');
+                            messageDiv.style.color = '#e74c3c';
+                            messageDiv.style.display = 'block';
+                        }
+                    }
+                }
+            } catch (error) {
+                this.checked = !this.checked; // Revert checkbox state
+                if (messageDiv) {
+                    messageDiv.textContent = 'Error: ' + error.message;
+                    messageDiv.style.color = '#e74c3c';
+                    messageDiv.style.display = 'block';
+                }
+            }
+        });
+    });
+});
+</script>
+{% else %}
+<div class="card">
+    <div class="alert alert-error">
+        <strong>Error:</strong> {{ result.error }}
+    </div>
+    <a href="{{ url_for('generate_schedule_endpoint') }}" class="btn">Try Again</a>
+</div>
+{% endif %}
+{% endblock %}
+

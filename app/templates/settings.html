@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block title %}Settings - StudySync{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>Settings & Preferences</h1>
+</div>
+
+<div class="card">
+    <h2>Fixed Commitments (College Timings, Classes, etc.)</h2>
+    <p style="margin: 1rem 0; color: #666;">Add your regular commitments that should not be scheduled over.</p>
+    
+    <form method="POST" style="margin-top: 1.5rem;">
+        <input type="hidden" name="action" value="add_commitment">
+        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr auto; gap: 1rem; align-items: end;">
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="title">Title</label>
+                <input type="text" id="title" name="title" placeholder="e.g., CS 101 Lecture" required>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="type">Type</label>
+                <select id="type" name="type">
+                    <option value="class">Class</option>
+                    <option value="lab">Lab</option>
+                    <option value="meal">Meal</option>
+                    <option value="gym">Gym</option>
+                    <option value="sleep">Sleep</option>
+                    <option value="other">Other</option>
+                </select>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="start_time">Start</label>
+                <input type="time" id="start_time" name="start_time" required>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="end_time">End</label>
+                <input type="time" id="end_time" name="end_time" required>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="day_of_week">Day (Optional)</label>
+                <select id="day_of_week" name="day_of_week">
+                    <option value="">Every Day</option>
+                    <option value="Monday">Monday</option>
+                    <option value="Tuesday">Tuesday</option>
+                    <option value="Wednesday">Wednesday</option>
+                    <option value="Thursday">Thursday</option>
+                    <option value="Friday">Friday</option>
+                    <option value="Saturday">Saturday</option>
+                    <option value="Sunday">Sunday</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-success">Add</button>
+        </div>
+    </form>
+    
+    {% if fixed_commitments %}
+    <table style="margin-top: 2rem;">
+        <thead>
+            <tr>
+                <th>Title</th>
+                <th>Type</th>
+                <th>Time</th>
+                <th>Day</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for commitment in fixed_commitments %}
+            <tr>
+                <td>{{ commitment.title }}</td>
+                <td>{{ commitment.type }}</td>
+                <td>{{ commitment.start_time }} - {{ commitment.end_time }}</td>
+                <td>{{ commitment.day_of_week or 'Every Day' }}</td>
+                <td>
+                    <form method="POST" style="display: inline;">
+                        <input type="hidden" name="action" value="delete_commitment">
+                        <input type="hidden" name="commitment_id" value="{{ commitment.id }}">
+                        <button type="submit" class="btn btn-danger" style="padding: 0.5rem 1rem; font-size: 0.9rem;">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p style="margin-top: 1.5rem; color: #666; font-style: italic;">No fixed commitments added yet.</p>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h2>Study Preferences</h2>
+    <form method="POST">
+        <input type="hidden" name="action" value="update_preferences">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+            <div class="form-group">
+                <label for="max_study_hours">Max Study Hours Per Day</label>
+                <input type="number" id="max_study_hours" name="max_study_hours" 
+                       value="{{ preferences.max_study_hours }}" min="4" max="12" required>
+                <small style="color: #666;">Recommended: 6-8 hours</small>
+            </div>
+            
+            <div class="form-group">
+                <label for="buffer_minutes">Buffer Time Between Tasks (minutes)</label>
+                <input type="number" id="buffer_minutes" name="buffer_minutes" 
+                       value="{{ preferences.buffer_minutes }}" min="5" max="30" required>
+                <small style="color: #666;">Recommended: 15 minutes</small>
+            </div>
+            
+            <div class="form-group">
+                <label for="preferred_start_time">Preferred Start Time</label>
+                <input type="time" id="preferred_start_time" name="preferred_start_time" 
+                       value="{{ preferences.preferred_start_time }}" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="preferred_end_time">Preferred End Time</label>
+                <input type="time" id="preferred_end_time" name="preferred_end_time" 
+                       value="{{ preferences.preferred_end_time }}" required>
+            </div>
+        </div>
+        
+        <button type="submit" class="btn" style="margin-top: 1rem;">Save Preferences</button>
+    </form>
+</div>
+{% endblock %}
+

@@ -1,0 +1,302 @@
+{% extends "base.html" %}
+
+{% block title %}My Schedule - StudySync{% endblock %}
+
+{% block extra_css %}
+<style>
+    .progress-bar-container {
+        width: 100px;
+        height: 8px;
+        background: #e0e0e0;
+        border-radius: 4px;
+        overflow: hidden;
+    }
+    
+    .progress-bar {
+        height: 100%;
+        border-radius: 4px;
+        transition: width 0.3s;
+    }
+    
+    .badge {
+        display: inline-block;
+        padding: 0.3rem 0.7rem;
+        border-radius: 4px;
+        font-size: 0.85rem;
+        font-weight: 500;
+    }
+    
+    .badge-success {
+        background: #27ae60;
+        color: white;
+    }
+    
+    .badge-warning {
+        background: #f39c12;
+        color: white;
+    }
+    
+    .badge-danger {
+        background: #e74c3c;
+        color: white;
+    }
+    
+    .progress-bar-complete {
+        background: #27ae60;
+    }
+    
+    .progress-bar-medium {
+        background: #f39c12;
+    }
+    
+    .progress-bar-low {
+        background: #e74c3c;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1>My Schedule</h1>
+    <p style="margin-top: 0.5rem; color: #666;">
+        Add your tasks and generate schedules. The system will automatically distribute tasks based on your fixed commitments.
+    </p>
+</div>
+
+<div class="card">
+    <h2>Add New Task</h2>
+    <form method="POST" action="{{ url_for('my_schedule') }}">
+        <input type="hidden" name="action" value="add_task">
+        
+        <div class="form-group">
+            <label for="task_title">Task Title (Optional)</label>
+            <input type="text" id="task_title" name="task_title" placeholder="e.g., Final Exam Preparation, ML Presentation">
+        </div>
+        
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem;">
+            <div class="form-group">
+                <label for="task_type">Task Type *</label>
+                <select id="task_type" name="task_type" required>
+                    <option value="">Select Task Type</option>
+                    <option value="Programming">Programming</option>
+                    <option value="Research">Research</option>
+                    <option value="Presentation">Presentation</option>
+                    <option value="Lab Work">Lab Work</option>
+                    <option value="Exam Preparation">Exam Preparation</option>
+                    <option value="Project">Project</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="subject">Subject *</label>
+                <select id="subject" name="subject" required>
+                    <option value="">Select Subject</option>
+                    <option value="Computer Science">Computer Science</option>
+                    <option value="Machine Learning">Machine Learning</option>
+                    <option value="Data Science">Data Science</option>
+                    <option value="Software Engineering">Software Engineering</option>
+                    <option value="Web Development">Web Development</option>
+                    <option value="Database Systems">Database Systems</option>
+                    <option value="Mathematics">Mathematics</option>
+                    <option value="Physics">Physics</option>
+                    <option value="Electronics">Electronics</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="complexity">Complexity *</label>
+                <select id="complexity" name="complexity" required>
+                    <option value="">Select Complexity</option>
+                    <option value="Beginner">Beginner</option>
+                    <option value="Intermediate">Intermediate</option>
+                    <option value="Advanced">Advanced</option>
+                    <option value="Expert">Expert</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="size_metric">Size/Scope *</label>
+                <select id="size_metric" name="size_metric" required>
+                    <option value="">Select Size</option>
+                    <optgroup label="Programming/Lab Work/Exam">
+                        <option value="1-2 questions">1-2 questions</option>
+                        <option value="3-4 questions">3-4 questions</option>
+                        <option value="5-6 questions">5-6 questions</option>
+                        <option value="7-10 questions">7-10 questions</option>
+                        <option value="10+ questions">10+ questions</option>
+                    </optgroup>
+                    <optgroup label="Research">
+                        <option value="Short (2-4 pages)">Short (2-4 pages)</option>
+                        <option value="Medium (5-8 pages)">Medium (5-8 pages)</option>
+                        <option value="Long (9-12 pages)">Long (9-12 pages)</option>
+                        <option value="Thesis (13+ pages)">Thesis (13+ pages)</option>
+                    </optgroup>
+                    <optgroup label="Presentation">
+                        <option value="Short (5-10 slides)">Short (5-10 slides)</option>
+                        <option value="Medium (11-20 slides)">Medium (11-20 slides)</option>
+                        <option value="Long (21-30 slides)">Long (21-30 slides)</option>
+                        <option value="Extensive (30+ slides)">Extensive (30+ slides)</option>
+                    </optgroup>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="team_size">Team Size *</label>
+                <select id="team_size" name="team_size" required>
+                    <option value="">Select Team Size</option>
+                    <option value="Individual">Individual</option>
+                    <option value="Pair (2 people)">Pair (2 people)</option>
+                    <option value="Small Team (3-4)">Small Team (3-4)</option>
+                    <option value="Large Team (5+)">Large Team (5+)</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="due_date">Due In *</label>
+                <select id="due_date" name="due_date" required>
+                    <option value="">Select Due Date</option>
+                    <option value="Today/Tomorrow">Today/Tomorrow</option>
+                    <option value="2-3 days">2-3 days</option>
+                    <option value="4-7 days">4-7 days</option>
+                    <option value="1-2 weeks">1-2 weeks</option>
+                    <option value="2+ weeks">2+ weeks</option>
+                </select>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-success" style="margin-top: 1rem;">Add Task & Get Prediction</button>
+    </form>
+</div>
+
+{% if tasks %}
+<div class="card">
+    <h2>My Tasks ({{ tasks|length }})</h2>
+    <div style="overflow-x: auto;">
+    <table>
+        <thead>
+            <tr>
+                <th>Task</th>
+                <th>Type</th>
+                <th>Subject</th>
+                <th>Total Time</th>
+                <th>Remaining</th>
+                <th>Progress</th>
+                <th>Due Date</th>
+                <th>Due By</th>
+                <th>Confidence</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for task in tasks %}
+            <tr>
+                <td><strong>{{ task.title }}</strong></td>
+                <td>{{ task.task_type }}</td>
+                <td>{{ task.subject }}</td>
+                <td><strong style="color: #3498db;">{{ task.estimated_hours }}h</strong></td>
+                <td>
+                    {% if task.remaining_hours > 0.1 %}
+                    <strong style="color: #e74c3c;">{{ "%.1f"|format(task.remaining_hours) }}h</strong>
+                    {% else %}
+                    <strong style="color: #27ae60;">Complete!</strong>
+                    {% endif %}
+                </td>
+                <td>
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <div class="progress-bar-container">
+                            {% if task.progress_percentage == 100 %}
+                                {% set progress_class = 'progress-bar-complete' %}
+                            {% elif task.progress_percentage > 50 %}
+                                {% set progress_class = 'progress-bar-medium' %}
+                            {% else %}
+                                {% set progress_class = 'progress-bar-low' %}
+                            {% endif %}
+                            <div class="progress-bar {{ progress_class }}" data-progress="{{ task.progress_percentage }}"></div>
+                        </div>
+                        <span style="font-size: 0.85rem; color: #666;">{{ "%.0f"|format(task.progress_percentage) }}%</span>
+                    </div>
+                    <small style="color: #999; font-size: 0.8rem;">{{ "%.1f"|format(task.completed_hours) }}h done</small>
+                </td>
+                <td>{{ task.due_date }}</td>
+                <td>
+                    {% if task.due_date_calculated %}
+                    <span style="color: #666; font-size: 0.9rem;">{{ task.due_date_calculated }}</span>
+                    {% else %}
+                    <span style="color: #999;">-</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <span class="badge {% if task.confidence == 'high' %}badge-success{% elif task.confidence == 'medium' %}badge-warning{% else %}badge-danger{% endif %}">
+                        {{ task.confidence|title }}
+                    </span>
+                </td>
+                <td>
+                    <form method="POST" style="display: inline;">
+                        <input type="hidden" name="action" value="remove_task">
+                        <input type="hidden" name="task_id" value="{{ task.id }}">
+                        <button type="submit" class="btn btn-danger" style="padding: 0.5rem 1rem; font-size: 0.9rem;">Remove</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    
+    <div class="card" style="margin-top: 2rem;">
+        <h2>Generate Schedule</h2>
+        <p style="margin-bottom: 1.5rem; color: #666;">
+            Choose the type of schedule you want to generate:
+        </p>
+        
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+            <form method="POST">
+                <input type="hidden" name="action" value="generate_schedule">
+                <input type="hidden" name="schedule_type" value="today">
+                <div style="border: 1px solid #ddd; border-radius: 8px; padding: 1.5rem; background: #f8f9fa;">
+                    <h3 style="margin-bottom: 0.5rem;">Today's Schedule</h3>
+                    <p style="color: #666; font-size: 0.9rem; margin-bottom: 1rem;">
+                        Generate a schedule for today only.
+                    </p>
+                    <button type="submit" class="btn" style="width: 100%;">Generate Today's Schedule</button>
+                </div>
+            </form>
+            
+            <form method="POST">
+                <input type="hidden" name="action" value="generate_schedule">
+                <input type="hidden" name="schedule_type" value="deadline">
+                <div style="border: 1px solid #ddd; border-radius: 8px; padding: 1.5rem; background: #f8f9fa;">
+                    <h3 style="margin-bottom: 0.5rem;">Schedule Until Deadline</h3>
+                    <p style="color: #666; font-size: 0.9rem; margin-bottom: 1rem;">
+                        Generate a complete schedule until the latest task deadline.
+                    </p>
+                    <button type="submit" class="btn btn-success" style="width: 100%;">Generate Full Schedule</button>
+                </div>
+            </form>
+        </div>
+        
+        <form method="POST" style="display: inline;">
+            <input type="hidden" name="action" value="clear_all">
+            <button type="submit" class="btn btn-secondary">Clear All Tasks</button>
+        </form>
+    </div>
+</div>
+{% else %}
+<div class="card">
+    <div class="alert alert-info">
+        <strong>No tasks added yet.</strong> Add tasks above to get started. Each task will be automatically predicted using ML, and then you can generate a schedule for today or until your deadlines.
+    </div>
+</div>
+{% endif %}
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Set progress bar widths from data attributes
+    document.querySelectorAll('.progress-bar[data-progress]').forEach(function(bar) {
+        const progress = bar.getAttribute('data-progress');
+        bar.style.width = progress + '%';
+    });
+});
+</script>
+{% endblock %}
+
